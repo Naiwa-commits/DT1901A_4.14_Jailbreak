@@ -22,6 +22,7 @@
 #   -DeviceDir    staged payload directory on device (default /data/local/tmp/lspriv-delta)
 #   -Manager      Magisk manager package (default com.topjohnwu.magisk)
 #   -WaitSeconds  session marker wait seconds (default 90)
+#   -CpuWaitSeconds  wait for CPUs 4/5 in the affinity mask (default 60)
 #
 # Compatible with Windows PowerShell 5.1 and PowerShell 7+.
 
@@ -30,7 +31,8 @@ param(
     [string]$Adb = '',
     [string]$DeviceDir = '',
     [string]$Manager = '',
-    [int]$WaitSeconds = 0
+    [int]$WaitSeconds = 0,
+    [int]$CpuWaitSeconds = 0
 )
 
 if ([string]::IsNullOrWhiteSpace($Serial))    { $Serial    = if ($env:SERIAL)    { $env:SERIAL }    else { '' } }
@@ -38,6 +40,7 @@ if ([string]::IsNullOrWhiteSpace($Adb))       { $Adb       = if ($env:ADB)      
 if ([string]::IsNullOrWhiteSpace($DeviceDir)) { $DeviceDir = if ($env:DIR)       { $env:DIR }       else { '/data/local/tmp/lspriv-delta' } }
 if ([string]::IsNullOrWhiteSpace($Manager))   { $Manager   = if ($env:MANAGER)   { $env:MANAGER }   else { 'com.topjohnwu.magisk' } }
 if ($WaitSeconds -le 0)                       { $WaitSeconds = if ($env:WAIT_SECONDS) { [int]$env:WAIT_SECONDS } else { 90 } }
+if ($CpuWaitSeconds -le 0)                    { $CpuWaitSeconds = if ($env:CPU_WAIT_SECONDS) { [int]$env:CPU_WAIT_SECONDS } else { 60 } }
 
 $ExpectedModel = 'DT1901A'
 $ExpectedKernel = '4.14.117-perf+'
@@ -118,6 +121,30 @@ Write-Host "[*] fingerprint: $fingerprint"
 if ($model -ne $ExpectedModel -or $release -ne $ExpectedKernel -or $fingerprint -ne $ExpectedFingerprint) {
     Die "unsupported device/build: model=$model kernel=$release fingerprint=$fingerprint (expected $ExpectedModel / $ExpectedKernel / $ExpectedFingerprint)"
 }
+
+# Right after boot, big cores 4/5 may briefly be missing from the affinity
+# mask (lsprivilege validates that the profile's CPUs 4/5 are allowed).
+function Wait-RequiredCpus {
+    $lastMask = ''
+    for ($i = 1; $i -le $CpuWaitSeconds; $i++) {
+        $out = (Invoke-Adb -Arguments @('shell', 'taskset -p $$ 2>/dev/null')).Text
+        if ($out -match 'mask:\s*([0-9a-fA-F]+)') {
+            $lastMask = $Matches[1]
+            $val = [Convert]::ToInt64($lastMask, 16)
+            if (($val -band 0x30) -eq 0x30) {
+                if ($i -gt 1) { Write-Host "[*] required CPUs 4/5 available after ${i}s" }
+                return
+            }
+        } else {
+            return
+        }
+        Start-Sleep -Seconds 1
+    }
+    Die "required CPUs 4/5 not in allowed cpuset (affinity mask=$lastMask); wait for boot to settle or check CPU hotplug"
+}
+
+Write-Host '[*] checking required CPUs 4/5 ...'
+Wait-RequiredCpus
 
 $stagedFiles = @(
     'lsprivilege',

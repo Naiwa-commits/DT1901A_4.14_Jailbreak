@@ -73,6 +73,17 @@ case "$s" in
 esac
 
 case "$s" in
+    "taskset -p "*)
+        if [ "$SCEN" = "cpus_missing" ]; then
+            echo "pid 1234's current affinity mask: 6f"; exit 0
+        fi
+        if [ "$SCEN" = "cpus_late" ]; then
+            n=$(cat "$STATE/cpu_calls" 2>/dev/null || echo 0)
+            n=$((n + 1)); echo "$n" > "$STATE/cpu_calls"
+            if [ "$n" -le 1 ]; then echo "pid 1234's current affinity mask: 6f"; else echo "pid 1234's current affinity mask: ff"; fi
+            exit 0
+        fi
+        echo "pid 1234's current affinity mask: ff"; exit 0 ;;
     "test -f "*)
         if [ "$SCEN" = "missing_file" ] && [[ "$s" == *profile.bin* ]]; then exit 1; fi
         exit 0 ;;

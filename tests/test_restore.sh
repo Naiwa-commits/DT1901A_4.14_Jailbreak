@@ -25,7 +25,7 @@ run_case() {
     local out="$state/out.txt"
     local rc=0
     (
-        unset SERIAL ADB DIR MANAGER WAIT_SECONDS
+        unset SERIAL ADB DIR MANAGER WAIT_SECONDS CPU_WAIT_SECONDS
         export MOCK_ADB_SCENARIO="$scenario" MOCK_ADB_STATE="$state"
         export ADB="$MOCK" WAIT_SECONDS="$wait"
         [ -n "$serial" ] && export SERIAL="$serial"
@@ -91,6 +91,18 @@ run_case no_paranoid_change no_paranoid_change MOCK01 2
 check "no_paranoid_change rc!=0" [ "$(rc_of no_paranoid_change)" != "0" ]
 check "no_paranoid_change restores perf_harden 1" grep -q "setprop security.perf_harden 1" "$TMP/no_paranoid_change/calls.log"
 check "no_paranoid_change final perf state 1" [ "$(perf_of no_paranoid_change)" = "1" ]
+
+# --- required CPUs (4/5) not yet in affinity mask after boot ---
+run_case cpus_late cpus_late MOCK01 30
+check "cpus_late rc=0" [ "$(rc_of cpus_late)" = "0" ]
+check "cpus_late output waits" grep -q "CPUs 4/5 available" "$TMP/cpus_late/out.txt"
+check "cpus_late queries taskset" grep -q "taskset -p" "$TMP/cpus_late/calls.log"
+check "cpus_late final perf state 1" [ "$(perf_of cpus_late)" = "1" ]
+
+run_case cpus_missing cpus_missing MOCK01 30 "CPU_WAIT_SECONDS=2"
+check "cpus_missing rc!=0" [ "$(rc_of cpus_missing)" != "0" ]
+check "cpus_missing message" grep -q "not in allowed cpuset" "$TMP/cpus_missing/out.txt"
+check "cpus_missing no setprop" bash -c "! grep -q 'setprop security.perf_harden' '$TMP/cpus_missing/calls.log'"
 
 # --- missing adb ---
 state="$TMP/bad_adb"; mkdir -p "$state"

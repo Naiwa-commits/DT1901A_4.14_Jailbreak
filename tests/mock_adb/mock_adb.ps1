@@ -74,6 +74,18 @@ if ($s -like 'dumpsys package *') {
     exit 0
 }
 if ($s -like 'mkdir -p *') { exit 0 }
+if ($s -like 'taskset -p *') {
+    if ($scenario -eq 'cpus_missing') { Write-Output "pid 1234's current affinity mask: 6f"; exit 0 }
+    if ($scenario -eq 'cpus_late') {
+        $n = [int](Get-StateValue 'cpu_calls' '0')
+        $n++
+        Set-StateValue 'cpu_calls' ([string]$n)
+        if ($n -le 1) { Write-Output "pid 1234's current affinity mask: 6f" } else { Write-Output "pid 1234's current affinity mask: ff" }
+        exit 0
+    }
+    Write-Output "pid 1234's current affinity mask: ff"
+    exit 0
+}
 if ($s -eq 'getprop sys.boot_completed') { Write-Output '1'; exit 0 }
 if ($s -eq 'getprop ro.product.model') {
     if ($scenario -eq 'wrong_model') { Write-Output 'OTHER' } else { Write-Output 'DT1901A' }

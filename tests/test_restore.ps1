@@ -19,7 +19,7 @@ function Check {
     if ($Cond) { $script:Pass++ } else { $script:Fail++; Write-Host "FAIL: $Name" }
 }
 
-$EnvNames = @('SERIAL', 'ADB', 'DIR', 'MANAGER', 'WAIT_SECONDS', 'MOCK_ADB_SCENARIO', 'MOCK_ADB_STATE', 'NOPAUSE')
+$EnvNames = @('SERIAL', 'ADB', 'DIR', 'MANAGER', 'WAIT_SECONDS', 'CPU_WAIT_SECONDS', 'MOCK_ADB_SCENARIO', 'MOCK_ADB_STATE', 'NOPAUSE')
 
 function Run-Restore {
     param(
@@ -111,6 +111,18 @@ $r = Run-Restore -Name 'no_paranoid_change' -Scenario 'no_paranoid_change' -Env 
 Check 'no_paranoid_change rc!=0' ($r.Code -ne 0)
 Check 'no_paranoid_change restores perf_harden 1' ($r.Calls -match 'setprop security\.perf_harden 1')
 Check 'no_paranoid_change final perf state 1' ($r.Perf -eq '1')
+
+# --- required CPUs (4/5) not yet in affinity mask after boot ---
+$r = Run-Restore -Name 'cpus_late' -Scenario 'cpus_late' -ExtraArgs @('-Serial', 'MOCK01')
+Check 'cpus_late rc=0' ($r.Code -eq 0)
+Check 'cpus_late output waits' ($r.Output -match 'CPUs 4/5 available')
+Check 'cpus_late queries taskset' ($r.Calls -match 'taskset -p')
+Check 'cpus_late final perf state 1' ($r.Perf -eq '1')
+
+$r = Run-Restore -Name 'cpus_missing' -Scenario 'cpus_missing' -Env @{ CPU_WAIT_SECONDS = '2' } -ExtraArgs @('-Serial', 'MOCK01', '-CpuWaitSeconds', '2')
+Check 'cpus_missing rc!=0' ($r.Code -ne 0)
+Check 'cpus_missing message' ($r.Output -match 'not in allowed cpuset')
+Check 'cpus_missing no setprop' ($r.Calls -notmatch 'setprop security\.perf_harden')
 
 # --- missing adb ---
 $r = Run-Restore -Name 'bad_adb' -Scenario 'success' -NoMockAdb -AdbOverride (Join-Path $Tmp 'no-such-adb\adb.exe')

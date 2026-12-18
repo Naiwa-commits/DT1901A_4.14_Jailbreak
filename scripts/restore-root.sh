@@ -17,7 +17,8 @@
 #   ADB=/path/to/adb SERIAL=<serial> bash scripts/restore-root.sh
 #
 # Optional env: ADB (default `adb`), DIR (staged payload dir), MANAGER
-# (Magisk package), WAIT_SECONDS (session marker wait, default 90).
+# (Magisk package), WAIT_SECONDS (session marker wait, default 90),
+# CPU_WAIT_SECONDS (wait for CPUs 4/5 in the affinity mask, default 60).
 # Requires: DT1901A on the exact build fingerprint below + staged payload
 # (run scripts/setup-device.sh first) + adb.
 set -uo pipefail
@@ -28,6 +29,7 @@ SERIAL=${SERIAL:-}
 DIR=${DIR:-/data/local/tmp/lspriv-delta}
 MANAGER=${MANAGER:-com.topjohnwu.magisk}
 WAIT_SECONDS=${WAIT_SECONDS:-90}
+CPU_WAIT_SECONDS=${CPU_WAIT_SECONDS:-60}
 
 EXPECTED_MODEL="DT1901A"
 EXPECTED_KERNEL="4.14.117-perf+"
@@ -69,6 +71,27 @@ echo "[*] fingerprint: $fingerprint"
 if [ "$model" != "$EXPECTED_MODEL" ] || [ "$release" != "$EXPECTED_KERNEL" ] || [ "$fingerprint" != "$EXPECTED_FINGERPRINT" ]; then
     die "unsupported device/build: model=$model kernel=$release fingerprint=$fingerprint (expected $EXPECTED_MODEL / $EXPECTED_KERNEL / $EXPECTED_FINGERPRINT)"
 fi
+
+# Right after boot, big cores 4/5 may briefly be missing from the affinity
+# mask (lsprivilege validates that the profile's CPUs 4/5 are allowed).
+wait_required_cpus() {
+    local mask val i
+    for i in $(seq 1 "$CPU_WAIT_SECONDS"); do
+        mask=$(adb_cmd shell 'taskset -p $$ 2>/dev/null' 2>/dev/null | tr -d '\r' | sed -n 's/.*mask: *//p' | tr -d ' \t' | head -n 1)
+        if [ -z "$mask" ]; then
+            return 0
+        fi
+        val=$((16#$mask))
+        if (( (val & 0x30) == 0x30 )); then
+            if [ "$i" -gt 1 ]; then echo "[*] required CPUs 4/5 available after ${i}s"; fi
+            return 0
+        fi
+        sleep 1
+    done
+    die "required CPUs 4/5 not in allowed cpuset (affinity mask=$mask); wait for boot to settle or check CPU hotplug"
+}
+echo "[*] checking required CPUs 4/5 ..."
+wait_required_cpus
 
 for f in lsprivilege profile.bin session.sh magisk/magisk magisk/libs/libmagisk.so magisk/assets/util_functions.sh; do
     if ! adb_cmd shell "test -f '$DIR/$f'" >/dev/null 2>&1; then
