@@ -1,0 +1,12 @@
+model=DT1901A
+fingerprint=SMARTISAN/aries/aries:10/QKQ1.191222.002/1655369074:user/dev-keys
+kernel=4.14.117-perf+
+android=10
+sdk=29
+build_id=QKQ1.191222.002 dev-keys
+security_patch=2022-03-10
+build_type=user
+bootloader_locked=1
+selinux=Enforcing
+perf_harden=1
+perf_event_paranoid=3

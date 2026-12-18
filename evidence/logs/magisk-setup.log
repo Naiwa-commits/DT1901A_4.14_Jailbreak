@@ -1,0 +1,12 @@
+[*] custom magisk session start uid=0 enforce=Permissive context=u:r:shell:s0
+[*] loading magisk policy
+class memfd_file does not exist
+class memfd_file does not exist
+class memfd_file does not exist
+class memfd_file does not exist
+class memfd_file does not exist
+[*] magiskpolicy rc=0
+[*] magisk -v after 1s: 31.1:MAGISK:R pid=8835
+[*] post-fs-data rc=0
+[*] magisk app uid=10191
+[*] magisk setup finished enforce=Enforcing magiskd=8835
