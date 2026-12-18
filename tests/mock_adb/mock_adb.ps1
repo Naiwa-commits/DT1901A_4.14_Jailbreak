@@ -42,6 +42,7 @@ if ($cmd -eq 'devices') {
             Write-Output "MOCK01`tdevice"
             Write-Output "MOCK02`tdevice"
         }
+        'crlf_devices' { Write-Output "MOCK01`tdevice`r" }
         'none_device' { }
         default { Write-Output "MOCK01`tdevice" }
     }

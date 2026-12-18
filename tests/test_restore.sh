@@ -74,6 +74,11 @@ check "none_device rc!=0" [ "$(rc_of none_device)" != "0" ]
 check "none_device message" grep -q "exactly one device" "$TMP/none_device/out.txt"
 check "none_device no setprop" bash -c "! grep -q 'setprop security.perf_harden' '$TMP/none_device/calls.log'"
 
+# --- CRLF-terminated `adb devices` output (WSL/Windows adb) ---
+run_case crlf_devices crlf_devices "" 30
+check "crlf_devices rc=0" [ "$(rc_of crlf_devices)" = "0" ]
+check "crlf_devices auto-selected" grep -q "auto-selected device MOCK01" "$TMP/crlf_devices/out.txt"
+
 # --- missing staged file ---
 run_case missing_file missing_file MOCK01 30
 check "missing_file rc!=0" [ "$(rc_of missing_file)" != "0" ]

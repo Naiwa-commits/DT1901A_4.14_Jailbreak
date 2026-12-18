@@ -79,6 +79,16 @@ check "setup_success chmod ran" grep -q "chmod 755" "$TMP/setup_success/calls.lo
 check "setup_success pulled apk" grep -q " pull " "$TMP/setup_success/calls.log"
 check "setup_success temp cleanup" [ -z "$(ls -A "$TMP/setup_success/tmpdir")" ]
 
+case "$(uname -s 2>/dev/null)" in
+    MINGW*|MSYS*|CYGWIN*)
+        check "setup_success push uses native host path" grep -qE " push [A-Za-z]:[/\]" "$TMP/setup_success/calls.log" ;;
+esac
+
+# --- CRLF-terminated `adb devices` output ---
+run_case setup_crlf_devices crlf_devices ""
+check "setup_crlf_devices rc=0" [ "$(rc_of setup_crlf_devices)" = "0" ]
+check "setup_crlf_devices auto-selected" grep -q "auto-selected device MOCK01" "$TMP/setup_crlf_devices/out.txt"
+
 # --- local APK path with spaces ---
 run_case setup_local_apk success MOCK01 "MAGISK_APK=$TMP/fixtures/Magisk v31.1.apk"
 check "setup_local_apk rc=0" [ "$(rc_of setup_local_apk)" = "0" ]

@@ -110,6 +110,11 @@ foreach ($rel in @('lsprivilege', 'profile.bin', 'session.sh', 'magisk/magisk',
 Check 'setup_success chmod ran' ($r.Calls -match 'chmod 755')
 Check 'setup_success temp cleanup' ($r.Leftover -eq 0)
 
+# --- CRLF-terminated `adb devices` output ---
+$r = Run-Setup -Name 'setup_crlf_devices' -Scenario 'crlf_devices'
+Check 'setup_crlf_devices rc=0' ($r.Code -eq 0)
+Check 'setup_crlf_devices auto-selected' ($r.Output -match 'auto-selected device MOCK01')
+
 # --- local APK path with spaces ---
 $r = Run-Setup -Name 'setup_local_apk' -Scenario 'success' -ExtraArgs @('-Serial', 'MOCK01', '-MagiskApk', $Fixture)
 Check 'setup_local_apk rc=0' ($r.Code -eq 0)

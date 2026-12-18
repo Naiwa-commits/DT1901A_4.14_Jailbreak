@@ -107,6 +107,32 @@ foreach ($f in @($Payload, $Profile, $Session)) {
     if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { Die "local payload file missing: $f" }
 }
 
+$ShaLspr = 'e38922a854d2267d6b99bafb718ee29a3e3fa6d417d638f1204b24bfc276382d'
+$ShaProfile = '3af12191bc7dedacb7cd68e72afa94954db766cf753140a4e03c264ff149bd73'
+$ShaSession = '7d3c5a3a824c657afe2fadae95acc4658b4d9f163e289a9d26598daa8a0f15c3'
+function Get-Sha256Lower {
+    param([string]$Path)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [System.IO.File]::OpenRead($Path)
+        try { $hash = $sha.ComputeHash($stream) } finally { $stream.Dispose() }
+    } finally {
+        $sha.Dispose()
+    }
+    return ([BitConverter]::ToString($hash) -replace '-', '').ToLowerInvariant()
+}
+function Assert-LocalHash {
+    param([string]$Path, [string]$Expected, [string]$Label)
+    $actual = Get-Sha256Lower $Path
+    if ($actual -ne $Expected) {
+        Die "local file hash mismatch: $Label ($Path) got $actual, expected $Expected. Re-clone the repo or check line endings."
+    }
+}
+Assert-LocalHash $Payload $ShaLspr 'lsprivilege'
+Assert-LocalHash $Profile $ShaProfile 'profile-delta-4.14.117.bin'
+Assert-LocalHash $Session $ShaSession 'session.sh'
+Write-Host "[+] local sha256 ok: lsprivilege=$ShaLspr profile=$ShaProfile session=$ShaSession"
+
 $verText = (Invoke-Adb -Arguments @('shell', "dumpsys package $Manager")).Text
 $ver = ''
 if ($verText -match 'versionName=([^\s]+)') { $ver = $Matches[1] }

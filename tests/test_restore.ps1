@@ -94,6 +94,11 @@ Check 'none_device rc!=0' ($r.Code -ne 0)
 Check 'none_device message' ($r.Output -match 'exactly one device')
 Check 'none_device no setprop' ($r.Calls -notmatch 'setprop security\.perf_harden')
 
+# --- CRLF-terminated `adb devices` output ---
+$r = Run-Restore -Name 'crlf_devices' -Scenario 'crlf_devices'
+Check 'crlf_devices rc=0' ($r.Code -eq 0)
+Check 'crlf_devices auto-selected' ($r.Output -match 'auto-selected device MOCK01')
+
 # --- missing staged file ---
 $r = Run-Restore -Name 'missing_file' -Scenario 'missing_file' -ExtraArgs @('-Serial', 'MOCK01')
 Check 'missing_file rc!=0' ($r.Code -ne 0)

@@ -40,14 +40,52 @@ SESSION="$ROOT/scripts/device/session.sh"
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 
+# Git Bash / MSYS passes POSIX paths to our own shell tools correctly, but
+# native adb.exe needs Windows-style local paths when MSYS_NO_PATHCONV=1.
+UNAME_S=$(uname -s 2>/dev/null || echo unknown)
+case "$UNAME_S" in
+    MINGW*|MSYS*|CYGWIN*) HOST_PATH_CONVERT=cygpath ;;
+    *) HOST_PATH_CONVERT="" ;;
+esac
+host_path() {
+    if [ -n "$HOST_PATH_CONVERT" ] && command -v "$HOST_PATH_CONVERT" >/dev/null 2>&1; then
+        "$HOST_PATH_CONVERT" -w "$1"
+    else
+        printf '%s
+' "$1"
+    fi
+}
+
+SHA_LSPRIVILEGE=e38922a854d2267d6b99bafb718ee29a3e3fa6d417d638f1204b24bfc276382d
+SHA_PROFILE=3af12191bc7dedacb7cd68e72afa94954db766cf753140a4e03c264ff149bd73
+SHA_SESSION=7d3c5a3a824c657afe2fadae95acc4658b4d9f163e289a9d26598daa8a0f15c3
+sha256_of() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | awk '{print $1}'
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$1" | awk '{print $1}'
+    else
+        return 1
+    fi
+}
+verify_local_hash() {
+    local file="$1" expected="$2" actual
+    if ! command -v sha256sum >/dev/null 2>&1 && ! command -v shasum >/dev/null 2>&1; then
+        echo "[!] sha256sum/shasum not found; skipping local hash check for $file" >&2
+        return 0
+    fi
+    actual=$(sha256_of "$file") || die "hash tool failed for $file"
+    [ "$actual" = "$expected" ] || die "local file hash mismatch: $file (got $actual, expected $expected). Re-clone the repo or check line endings."
+}
+
 [ -x "$ADB" ] || command -v "$ADB" >/dev/null 2>&1 || die "adb not found: $ADB"
 
 if [ -z "$SERIAL" ]; then
-    count=$("$ADB" devices 2>/dev/null | awk 'NR>1 && $2=="device"{n++} END{print n+0}')
+    count=$("$ADB" devices 2>/dev/null | tr -d '' | awk 'NR>1 && $2=="device"{n++} END{print n+0}')
     if [ "$count" != "1" ]; then
         die "expected exactly one device; pass SERIAL=<serial> (found $count)"
     fi
-    SERIAL=$("$ADB" devices 2>/dev/null | awk 'NR>1 && $2=="device"{print $1; exit}')
+    SERIAL=$("$ADB" devices 2>/dev/null | tr -d '' | awk 'NR>1 && $2=="device"{print $1; exit}')
     [ -n "$SERIAL" ] || die "could not determine device serial; pass SERIAL=<serial>"
     echo "[*] auto-selected device $SERIAL"
 fi
@@ -78,6 +116,10 @@ fi
 for f in "$PAYLOAD" "$PROFILE" "$SESSION"; do
     [ -f "$f" ] || die "local payload file missing: $f"
 done
+verify_local_hash "$PAYLOAD" "$SHA_LSPRIVILEGE"
+verify_local_hash "$PROFILE" "$SHA_PROFILE"
+verify_local_hash "$SESSION" "$SHA_SESSION"
+echo "[+] local sha256 ok: lsprivilege=$SHA_LSPRIVILEGE profile=$SHA_PROFILE session=$SHA_SESSION"
 
 ver=$(adb_cmd shell "dumpsys package $MANAGER" 2>/dev/null | tr -d '\r' | sed -n 's/.*versionName=\([^ ]*\).*/\1/p' | head -n 1)
 if [ -z "$ver" ]; then
@@ -99,7 +141,7 @@ else
     [ -n "$pkgline" ] || die "Magisk app ($MANAGER) is not installed on the device. Install Magisk v31.1 first."
     remote=${pkgline#package:}
     apk="$TMP/Magisk.apk"
-    adb_cmd pull "$remote" "$apk" >/dev/null 2>&1 || die "adb pull failed for $remote"
+    adb_cmd pull "$remote" "$(host_path "$apk")" >/dev/null 2>&1 || die "adb pull failed for $remote"
     [ -f "$apk" ] || die "adb pull did not produce $apk"
 fi
 
@@ -141,7 +183,7 @@ echo "[*] pushing payload to $DIR ..."
 adb_cmd shell "mkdir -p '$DIR' '$DIR/magisk/libs' '$DIR/magisk/assets'" >/dev/null 2>&1 || die "failed to create $DIR on device"
 
 push_file() {
-    adb_cmd push "$1" "$2" >/dev/null 2>&1 || die "adb push failed: $1 -> $2"
+    adb_cmd push "$(host_path "$1")" "$2" >/dev/null 2>&1 || die "adb push failed: $1 -> $2"
 }
 push_file "$PAYLOAD" "$DIR/lsprivilege"
 push_file "$PROFILE" "$DIR/profile.bin"

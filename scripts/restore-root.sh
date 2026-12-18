@@ -40,11 +40,11 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 [ -x "$ADB" ] || command -v "$ADB" >/dev/null 2>&1 || die "adb not found: $ADB"
 
 if [ -z "$SERIAL" ]; then
-    count=$("$ADB" devices 2>/dev/null | awk 'NR>1 && $2=="device"{n++} END{print n+0}')
+    count=$("$ADB" devices 2>/dev/null | tr -d '' | awk 'NR>1 && $2=="device"{n++} END{print n+0}')
     if [ "$count" != "1" ]; then
         die "expected exactly one device; pass SERIAL=<serial> (found $count)"
     fi
-    SERIAL=$("$ADB" devices 2>/dev/null | awk 'NR>1 && $2=="device"{print $1; exit}')
+    SERIAL=$("$ADB" devices 2>/dev/null | tr -d '' | awk 'NR>1 && $2=="device"{print $1; exit}')
     [ -n "$SERIAL" ] || die "could not determine device serial; pass SERIAL=<serial>"
     echo "[*] auto-selected device $SERIAL"
 fi
