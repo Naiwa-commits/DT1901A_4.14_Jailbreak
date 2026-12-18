@@ -15,7 +15,7 @@
 | delta 漏洞链（adb shell + CLI） | **VERIFIED**：W1 清 SELinux enforcing、W2 改 cred 为 uid 0，handoff 启动 Magisk 会话后回到 Enforcing |
 | Magisk v31.1 运行时 | **VERIFIED**：`su` → `uid=0(root)`、`u:r:magisk:s0`、`Enforcing`；Magisk App 显示 31.1 (31100)，`magisk -v` = `31.1:MAGISK:R` |
 | `restore-root.sh`（重启后恢复） | **VERIFIED**：2026-12-18 全重启后约 11 秒恢复 |
-| `restore-root.ps1` / `.cmd` | 清理版待真机复测（`docs/verification.md` 第 4 节）；清理前版本经机主实测可用 |
+| `restore-root.ps1` / `.cmd` | **VERIFIED**：清理版 2026-12-18 重启后真机复测通过（12 秒；含等待 CPU 4/5 亲和掩码）；清理前版本亦经机主实测 |
 | 首次部署脚本 `setup-device.*` | 静态 + mock 测试通过；**未在真机实际执行**（设备上的载荷是研究阶段部署的） |
 | 无 PC 自举 / App 直跑 / 持久 root | **UNSUPPORTED / UNVERIFIED**（见下方限制） |
 | Kernel / App 路径 | LSPrivilege 的 Android App 路径与 minSdk 29 构建未在真机验证 |
@@ -139,6 +139,8 @@ pwsh -NoProfile -File tests/test_setup.ps1
   （非 VERIFIED），但完整链路已在设备上端到端验证。
 - **风险**：内核竞态/栈改写类漏洞可能触发 kernel panic 或重启；请不要在关键设备上使用，
   并在运行前自行备份。运行期间设备会短暂进入 SELinux permissive（由会话脚本恢复 Enforcing）。
+- **失败概率**：复测中观察到偶发 `sigprobe` 失败（脚本非零退出并恢复 `perf_harden`，重跑即可成功）。
+  重启后刚开机时大核 4/5 可能短暂不在亲和掩码内，`restore-root` 会自动等待（默认最多 60 秒）。
 
 ## 出处与许可
 

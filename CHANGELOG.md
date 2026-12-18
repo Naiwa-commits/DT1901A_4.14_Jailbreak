@@ -7,7 +7,7 @@
   delta 路由移植补丁（`patch/lsprivilege-dt1901a-414.patch`）。
 - 预编译 `payload/lsprivilege`（arm64，API 29）、设备端 `session.sh`（Magisk v31.1 运行时会话）。
 - `scripts/restore-root.{sh,ps1,cmd}`：清理个人默认值、加严格设备身份门禁、支持单设备自动选择、
-  `perf_harden` 全路径恢复；附带 mock-adb 测试。
+  `perf_harden` 全路径恢复；启动后自动等待 CPU 4/5 进入亲和掩码；附带 mock-adb 测试。
 - 新增 `scripts/setup-device.{sh,ps1,cmd}`：从用户已安装的 Magisk v31.1 APK 提取负载并完成
   首次部署；附带 mock-adb 测试。
 - 文档：中文 README、链路总结、profile 推导、验证记录、LSPrivilege 补丁说明、第三方出处清单。

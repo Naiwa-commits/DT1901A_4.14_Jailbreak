@@ -47,16 +47,32 @@ perf_event_paranoid=3
 | Magisk v31.1 会话脚本 | `evidence/logs/session.log`、`evidence/logs/magisk-setup.log`：`custom magisk session start uid=0 enforce=Permissive`、`magisk -v after 1s: 31.1:MAGISK:R`、`magisk setup finished enforce=Enforcing`、`session: done enforce=Enforcing` | 通过 |
 | Linux 恢复脚本（重启后） | 2026-12-18 全重启后运行 `restore-root.sh`，约 11 秒恢复；`su` 返回 `uid=0(root)`、`u:r:magisk:s0`、`Enforcing`；`perf_harden` 恢复为 1 | 通过（历史记录） |
 | Windows 恢复脚本（清理前版本） | 2026-12-18 机主在 DT1901A 上实测可用（owner-reported，无留存的命令输出） | 通过（owner-reported） |
-| 清理/加固后的 Windows 恢复脚本 | 见第 4 节（真机复测后更新） | 待复测 |
+| 清理/加固后的 Windows 恢复脚本 | 2026-12-18 重启后真机复测（第 4 节，`evidence/logs/restore-windows-run.log`） | 通过（rc=0，12s） |
 | 脚本静态/mock 测试 | `bash tests/test_restore.sh` → PASS=38 FAIL=0；`bash tests/test_setup.sh` → PASS=39 FAIL=0；`powershell -File tests/test_restore.ps1` → PASS=40 FAIL=0；`pwsh -File tests/test_restore.ps1` → PASS=40 FAIL=0；`powershell -File tests/test_setup.ps1` → PASS=41 FAIL=0；`pwsh -File tests/test_setup.ps1` → PASS=41 FAIL=0 | 通过（静态/mock，不等同真机） |
 | 补丁可应用性 | 干净 `f9e30a9` worktree 上 `git apply --check patch/lsprivilege-dt1901a-414.patch` | 通过 |
 | 身份门禁 | mock 场景 `wrong_model` / `wrong_kernel` / `wrong_fingerprint`：退出非 0，且调用日志中没有 `setprop security.perf_harden` 或 `lsprivilege` 启动 | 通过 |
+| 启动后 CPU 4/5 亲和掩码等待 | mock 场景 `cpus_late`（先 0x6f 后 0xff → 等待后成功）与 `cpus_missing`（超时拒绝且不 `setprop`） | 通过 |
 | `perf_harden` 失败恢复 | mock 场景 `timeout` / `no_paranoid_change`：退出非 0 且调用日志包含 `setprop security.perf_harden 1` | 通过 |
 | setup-device 版本/完整性检查 | mock 场景：`versionName=30.4`、未安装、APK 缺条目、错误型号均拒绝且不 push；成功路径 push 全部 9 个文件并 chmod | 通过 |
 
-## 4. 清理版 Windows 恢复脚本真机复测
+## 4. 清理版 Windows 恢复脚本真机复测（Option A，2026-12-18）
 
-（待在 Task 6 完成后填写：日期、命令、输出摘要、`su/getenforce/perf_event_paranoid` 结果与日志路径。）
+- 命令（仓库根目录，Git Bash）：`NOPAUSE=1 ./scripts/restore-root.cmd -Adb <path-to-adb.exe>`
+  （未传 `-Serial`，由脚本自动选择唯一设备）。
+- 前置：`adb reboot`，在 `sys.boot_completed=1` 后立即运行（模拟机主重启后最早就手的情形）。
+- 结果：rc=0，`[restore-root] OK`；`session markers seen after 12s`；完整输出（序列号已替换为
+  `<serial>`）见 `evidence/logs/restore-windows-run.log`。
+- 运行后只读验证（`evidence/logs/post-restore-verify.txt`）：
+  `perf_harden=1`、`perf_event_paranoid=3`、`getenforce=Enforcing`、
+  `su` → `uid=0(root)` / `Enforcing` / `u:r:magisk:s0`、`magisk -v` → `31.1:MAGISK:R`、`magiskd` 存在。
+- 复测中观察到的两点（已处理并记录，非隐藏）：
+  1. 重启后约 3 秒立即运行的一次，`taskset -p $$` 亲和掩码短暂为 `0x6f`（缺 CPU 4），
+     `lsprivilege` 报 `profile cores 4/5 not in allowed cpuset` 并退出；脚本按设计恢复
+     `security.perf_harden=1`。之后在 `restore-root` 中加入等待：轮询 `taskset -p $$`
+     直到亲和掩码同时包含 CPU 4/5（默认最多 60s，`CPU_WAIT_SECONDS` / `-CpuWaitSeconds`）；
+     mock 场景 `cpus_late` / `cpus_missing` 覆盖；修正后冷启动复测一次通过。
+  2. 一次运行出现 `sigreturn stack-base probe failed`（sigprobe base=0），随后重跑成功；
+     该竞态利用存在一定失败概率，脚本会非零退出并恢复 `perf_harden`，重试即可。
 
 ## 5. 未验证 / 不支持（UNVERIFIED / UNSUPPORTED）
 
@@ -70,4 +86,6 @@ perf_event_paranoid=3
 - **其它机型/构建**：脚本强制精确 fingerprint，其他构建未测试也不支持。
 - **bash 版 `setup-device.sh` 与 PowerShell `setup-device.ps1`**：仅 mock 测试；未在真机上
   运行过 clean staging（当前设备上的 `/data/local/tmp/lspriv-delta/` 是研究阶段手工部署的）。
-- **PowerShell 5.1/7 下的 `restore-root.ps1` 其他分支**（错误路径、超时）仅 mock 覆盖。
+- **PowerShell 5.1/7 下的 `restore-root.ps1` 错误分支**（超时、身份不符、缺 CPU 等）仅 mock 覆盖；
+  `setup-device.ps1` / `setup-device.sh` 未真机执行。
+- **漏洞利用成功率**：观察到偶发 `sigprobe` 失败（见第 4 节），未做统计；失败后可重试。
