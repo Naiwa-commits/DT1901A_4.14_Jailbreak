@@ -14,8 +14,8 @@
 |---|---|
 | delta 漏洞链（adb shell + CLI） | **VERIFIED**：W1 清 SELinux enforcing、W2 改 cred 为 uid 0，handoff 启动 Magisk 会话后回到 Enforcing |
 | Magisk v31.1 运行时 | **VERIFIED**：`su` → `uid=0(root)`、`u:r:magisk:s0`、`Enforcing`；Magisk App 显示 31.1 (31100)，`magisk -v` = `31.1:MAGISK:R` |
-| `restore-root.sh`（重启后恢复） | **VERIFIED**：2026-12-18 全重启后约 11 秒恢复 |
-| `restore-root.ps1` / `.cmd` | **VERIFIED**：清理版 2026-12-18 重启后真机复测通过（12 秒；含等待 CPU 4/5 亲和掩码）；清理前版本亦经机主实测 |
+| `restore-root.sh`（重启后恢复） | **VERIFIED**：清理版 2026-12-18 重启后真机复测通过（11 秒，rc=0） |
+| `restore-root.ps1` / `.cmd` | **VERIFIED**：清理版 2026-12-18 重启后真机复测通过（12 秒）；均含身份门禁、自动选设备与 CPU 4/5 亲和等待 |
 | 首次部署脚本 `setup-device.*` | 静态 + mock 测试通过；**未在真机实际执行**（设备上的载荷是研究阶段部署的） |
 | 无 PC 自举 / App 直跑 / 持久 root | **UNSUPPORTED / UNVERIFIED**（见下方限制） |
 | Kernel / App 路径 | LSPrivilege 的 Android App 路径与 minSdk 29 构建未在真机验证 |
@@ -109,6 +109,7 @@ evidence/
   logs/                           运行日志（已清理）
 tests/
   mock_adb/                       测试用假 adb
+  test_repo_hygiene.sh            全新 clone 的行尾/哈希/可重建性检查
   test_restore.{sh,ps1}           restore-root 测试
   test_setup.{sh,ps1}             setup-device 测试
 ```
@@ -116,6 +117,7 @@ tests/
 ## 运行测试
 
 ```sh
+bash tests/test_repo_hygiene.sh
 bash tests/test_restore.sh
 bash tests/test_setup.sh
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/test_restore.ps1

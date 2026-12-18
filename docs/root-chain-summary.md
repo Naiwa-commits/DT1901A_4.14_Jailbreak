@@ -2,7 +2,7 @@
 
 本文记录 SMARTISAN DT1901A（坚果 Pro 3，`delta`/`aries`）在 Smartisan OS 8.0.4 上通过
 CVE-2026-43499（GhostLock）获得**会话级临时 root + Magisk v31.1 运行时**的方法。
-所有步骤都在真机验证过；重启后 root 清除，可用 `scripts/restore-root.*` 重新获得。
+漏洞链、Magisk 会话与清理后的 `restore-root.{sh,ps1,cmd}` 恢复脚本均已在真机验证；首次部署脚本 `setup-device.*` 与部分错误分支仅做静态/mock 测试（详见 `docs/verification.md`）。重启后 root 清除，可用 `scripts/restore-root.*` 重新获得。
 
 ## 1. 目标设备与构建
 

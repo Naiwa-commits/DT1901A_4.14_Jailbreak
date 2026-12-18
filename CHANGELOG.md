@@ -11,3 +11,5 @@
 - 新增 `scripts/setup-device.{sh,ps1,cmd}`：从用户已安装的 Magisk v31.1 APK 提取负载并完成
   首次部署；附带 mock-adb 测试。
 - 文档：中文 README、链路总结、profile 推导、验证记录、LSPrivilege 补丁说明、第三方出处清单。
+- 行尾与校验：`.gitattributes` 固定 `*.sh`/`payload/SHA256SUMS.txt` 等为 LF，避免默认 Windows clone（`core.autocrlf=true`）破坏 `session.sh`；
+  `setup-device` 增加本地 SHA-256 校验与 Git Bash 原生路径转换（`cygpath`），`restore-root`/`setup-device` 兼容 CRLF 的 `adb devices` 输出。
