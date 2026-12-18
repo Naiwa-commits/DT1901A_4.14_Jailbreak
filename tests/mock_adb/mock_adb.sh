@@ -38,6 +38,18 @@ s=$*
 perf=$(cat "$STATE/perf_harden" 2>/dev/null || echo 1)
 launched=$(cat "$STATE/launched" 2>/dev/null || echo 0)
 
+# Setup-device queries.
+case "$s" in
+    "pm path "*)
+        if [ "$SCEN" = "no_app" ]; then exit 0; fi
+        echo "package:/data/app/~~mock/com.topjohnwu.magisk-mock/base.apk"; exit 0 ;;
+    "dumpsys package "*)
+        if [ "$SCEN" = "no_app" ]; then exit 0; fi
+        if [ "$SCEN" = "wrong_version" ]; then echo "    versionName=30.4"; else echo "    versionName=31.1"; fi
+        exit 0 ;;
+    "mkdir -p "*) exit 0 ;;
+esac
+
 # Exact simple queries first.
 case "$s" in
     "getprop sys.boot_completed") echo 1; exit 0 ;;

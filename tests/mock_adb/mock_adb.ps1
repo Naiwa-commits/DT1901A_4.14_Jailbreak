@@ -63,6 +63,17 @@ $s = ($rest -join ' ')
 $perf = Get-StateValue 'perf_harden' '1'
 $launched = Get-StateValue 'launched' '0'
 
+if ($s -like 'pm path *') {
+    if ($scenario -eq 'no_app') { exit 0 }
+    Write-Output 'package:/data/app/~~mock/com.topjohnwu.magisk-mock/base.apk'
+    exit 0
+}
+if ($s -like 'dumpsys package *') {
+    if ($scenario -eq 'no_app') { exit 0 }
+    if ($scenario -eq 'wrong_version') { Write-Output '    versionName=30.4' } else { Write-Output '    versionName=31.1' }
+    exit 0
+}
+if ($s -like 'mkdir -p *') { exit 0 }
 if ($s -eq 'getprop sys.boot_completed') { Write-Output '1'; exit 0 }
 if ($s -eq 'getprop ro.product.model') {
     if ($scenario -eq 'wrong_model') { Write-Output 'OTHER' } else { Write-Output 'DT1901A' }
